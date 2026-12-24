@@ -77,6 +77,7 @@ first two, and than 2^64 bytes in the others.
 |---|---|
 | Every function and method | **Total**: it ends and never panics, for every input. That does not cover running out of memory or stack. |
 | Every index, shift and sum in them | **In bounds.** |
+| Every function and method | Does nothing beside giving its result but **allocate** (`specs/Allows.antt`): no file, clock or device. A crate that proves such a limit of itself can call them. |
 
 **Only tested:** the digests themselves. No proof says that they are the standard's, or that they do not depend on how
 the input is split. The tests are:

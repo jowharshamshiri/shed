@@ -1,0 +1,43 @@
+// Copyright 2026 The shed contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! A crate that proves of itself that it does nothing but allocate (`specs/Allows.antt`), and calls all of shed. Its proof
+//! fails if shed does not say the same of its own functions.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use shed::{Algorithm, Sha224, Sha256, Sha384, Sha512, Sha512_224, Sha512_256};
+
+pub fn whole(data: &[u8]) -> [u8; 28] {
+    let _ = (shed::sha224(data), shed::sha256(data), shed::sha384(data), shed::sha512(data), shed::sha512_256(data));
+    shed::sha512_224(data)
+}
+
+pub fn chosen(algorithm: Algorithm, data: &[u8]) -> bool {
+    algorithm.digest(data).len() == algorithm.output_len()
+}
+
+pub fn in_pieces(first: &[u8], second: &[u8]) -> [u8; 32] {
+    let mut a = Sha224::new();
+    a.update(first);
+    let _ = a.finish();
+    let mut b = Sha384::new();
+    b.update(first);
+    let _ = b.finish();
+    let mut c = Sha512::new();
+    c.update(first);
+    let _ = c.finish();
+    let mut d = Sha512_224::new();
+    d.update(first);
+    let _ = d.finish();
+    let mut e = Sha512_256::new();
+    e.update(first);
+    let _ = e.finish();
+    let mut hasher = Sha256::new();
+    hasher.update(first);
+    let other = hasher.clone();
+    let _ = other.finish();
+    hasher.update(second);
+    hasher.finish()
+}

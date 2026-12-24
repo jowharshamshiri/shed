@@ -1,0 +1,5 @@
+-- Copyright 2026 The shed contributors
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What the functions may do. No contract speaks of a digest's value.
+pub mod Allows

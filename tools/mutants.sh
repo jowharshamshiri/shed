@@ -24,7 +24,7 @@ tests=()
 # copy NAME: a package with the can's code, whose proofs are off.
 copy() {
   mkdir "$work/$1"
-  cp -r "$root/src" "$root/proofs" "$work/$1/"
+  cp -r "$root/src" "$root/specs" "$root/proofs" "$work/$1/"
   sed -E 's/^(rattle_library|rattle_test)\($/&\n    proved = False,/' "$root/BUILD.bazel" > "$work/$1/BUILD.bazel"
 }
 
