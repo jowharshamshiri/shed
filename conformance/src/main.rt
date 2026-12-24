@@ -1,0 +1,166 @@
+// Copyright 2026 The shed contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Runs shed on NIST's byte-oriented SHA-2 vectors, the files in `nist/`: the short and the long messages, each
+//! hashed whole and in pieces, and the Monte Carlo test. A file that is missing, of another form or with another
+//! number of cases is an error.
+
+#![dialect(Rust)]
+
+use shed::{Algorithm, Sha224, Sha256, Sha384, Sha512, Sha512_224, Sha512_256};
+use std::fs;
+use std::process::ExitCode;
+
+/// A function, the start of its files' names, the size of its blocks, and how many short and long messages there are.
+const FUNCTIONS: [(Algorithm, &str, usize, usize, usize); 6] = [
+    (Algorithm::Sha224, "SHA224", 64, 65, 64),
+    (Algorithm::Sha256, "SHA256", 64, 65, 64),
+    (Algorithm::Sha384, "SHA384", 128, 129, 128),
+    (Algorithm::Sha512, "SHA512", 128, 129, 128),
+    (Algorithm::Sha512_224, "SHA512_224", 128, 129, 128),
+    (Algorithm::Sha512_256, "SHA512_256", 128, 129, 128),
+];
+
+/// The digests that a Monte Carlo file gives, and how many hashes lead from one to the next.
+const CHECKPOINTS: usize = 100;
+const STEPS: usize = 1000;
+
+/// The digest of the pieces, one after the other.
+fn in_pieces(algorithm: Algorithm, pieces: &[&[u8]]) -> Vec<u8> {
+    macro_rules! hash {
+        ($hasher:ident) => {{
+            let mut hasher = $hasher::new();
+            for piece in pieces {
+                hasher.update(piece);
+            }
+            hasher.finish().to_vec()
+        }};
+    }
+    match algorithm {
+        Algorithm::Sha224 => hash!(Sha224),
+        Algorithm::Sha256 => hash!(Sha256),
+        Algorithm::Sha384 => hash!(Sha384),
+        Algorithm::Sha512 => hash!(Sha512),
+        Algorithm::Sha512_224 => hash!(Sha512_224),
+        Algorithm::Sha512_256 => hash!(Sha512_256),
+    }
+}
+
+fn bytes_of(hexadecimal: &str) -> Vec<u8> {
+    let digits = hexadecimal.as_bytes();
+    assert!(digits.len() % 2 == 0, "an odd number of digits");
+    let mut bytes = Vec::new();
+    for i in 0..digits.len() / 2 {
+        let high = (digits[2 * i] as char).to_digit(16).expect("a hexadecimal digit");
+        let low = (digits[2 * i + 1] as char).to_digit(16).expect("a hexadecimal digit");
+        bytes.push((high * 16 + low) as u8);
+    }
+    bytes
+}
+
+/// The `NAME = VALUE` lines of a file in order, without its comments and its `[L = ...]`, which has to be `length`.
+fn fields(path: &str, length: usize) -> Vec<(String, String)> {
+    let text = match fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(error) => panic!("{path}: {error}"),
+    };
+    let mut fields = Vec::new();
+    let mut has_length = false;
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with("#") {
+            continue;
+        }
+        if line.starts_with("[") {
+            assert!(line == format!("[L = {length}]").as_str(), "{path}: digests of another length: {line}");
+            has_length = true;
+            continue;
+        }
+        let Some((name, value)) = line.split_once(" = ") else { panic!("{path}: no field: {line}") };
+        fields.push((name.to_string(), value.to_string()));
+    }
+    assert!(has_length, "{path}: no length of the digests");
+    fields
+}
+
+/// The value of the field at `at`, which has to be called `name`.
+fn field<'a>(path: &str, fields: &'a [(String, String)], at: usize, name: &str) -> &'a str {
+    assert!(at < fields.len(), "{path}: ends before a {name}");
+    assert!(fields[at].0.as_str() == name, "{path}: a {} for a {name}", fields[at].0);
+    fields[at].1.as_str()
+}
+
+/// Checks a file of messages, and returns how many cases fail.
+fn messages(path: &str, algorithm: Algorithm, block: usize, cases: usize) -> usize {
+    let fields = fields(path, algorithm.output_len());
+    assert!(fields.len() == 3 * cases, "{path}: not {cases} cases");
+    let mut failures = 0;
+    for case in 0..cases {
+        let bits: usize = field(path, &fields, 3 * case, "Len").parse().expect("a length");
+        let mut message = bytes_of(field(path, &fields, 3 * case + 1, "Msg"));
+        let expected = bytes_of(field(path, &fields, 3 * case + 2, "MD"));
+        // The file writes no message as one zero byte.
+        if bits == 0 {
+            message.clear();
+        }
+        assert!(message.len() * 8 == bits, "{path}: a message of another length than {bits}");
+        if algorithm.digest(&message) != expected {
+            println!("{path}: the message of {bits} bits gives another digest");
+            failures += 1;
+            continue;
+        }
+        for size in [block - 1, block, block + 1] {
+            let pieces: Vec<&[u8]> = message.chunks(size).collect();
+            if in_pieces(algorithm, &pieces) != expected {
+                println!("{path}: the message of {bits} bits gives another digest in pieces of {size} bytes");
+                failures += 1;
+                break;
+            }
+        }
+    }
+    failures
+}
+
+/// Checks a Monte Carlo file, as section 6.4 of NIST's "The Secure Hash Algorithm Validation System" says: each hash
+/// is of the three digests before it, and each checkpoint starts the next. Returns how many checkpoints fail.
+fn monte_carlo(path: &str, algorithm: Algorithm) -> usize {
+    let fields = fields(path, algorithm.output_len());
+    assert!(fields.len() == 1 + 2 * CHECKPOINTS, "{path}: not {CHECKPOINTS} checkpoints");
+    let mut seed = bytes_of(field(path, &fields, 0, "Seed"));
+    let mut failures = 0;
+    for checkpoint in 0..CHECKPOINTS {
+        let count: usize = field(path, &fields, 1 + 2 * checkpoint, "COUNT").parse().expect("a count");
+        assert!(count == checkpoint, "{path}: checkpoint {count} is out of order");
+        let expected = bytes_of(field(path, &fields, 2 + 2 * checkpoint, "MD"));
+        let (mut a, mut b, mut c) = (seed.clone(), seed.clone(), seed.clone());
+        for _ in 0..STEPS {
+            let next = in_pieces(algorithm, &[a.as_slice(), b.as_slice(), c.as_slice()]);
+            a = b;
+            b = c;
+            c = next;
+        }
+        if c != expected {
+            println!("{path}: checkpoint {checkpoint} is another digest");
+            failures += 1;
+        }
+        // The file's digest and not ours, so that one failure is not counted again in each checkpoint after it.
+        seed = expected;
+    }
+    failures
+}
+
+fn main() -> ExitCode {
+    let mut total = 0;
+    let mut failures = 0;
+    for (algorithm, name, block, short, long) in FUNCTIONS {
+        let failed = messages(&format!("nist/{name}ShortMsg.rsp"), algorithm, block, short)
+            + messages(&format!("nist/{name}LongMsg.rsp"), algorithm, block, long)
+            + monte_carlo(&format!("nist/{name}Monte.rsp"), algorithm);
+        let cases = short + long + CHECKPOINTS;
+        println!("{name}: {} of {cases} cases pass", cases - failed);
+        total += cases;
+        failures += failed;
+    }
+    println!("{} of {total} cases pass", total - failures);
+    if failures > 0 { ExitCode::FAILURE } else { ExitCode::SUCCESS }
+}

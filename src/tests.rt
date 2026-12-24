@@ -1,0 +1,253 @@
+// Copyright 2026 The shed contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! The standard's examples, the edges of the padding, and hashing in pieces.
+
+use crate::{
+    sha224, sha256, sha384, sha512, sha512_224, sha512_256, Algorithm, Sha224, Sha256, Sha384, Sha512, Sha512_224,
+    Sha512_256,
+};
+
+const ALL: [Algorithm; 6] = [
+    Algorithm::Sha224,
+    Algorithm::Sha256,
+    Algorithm::Sha384,
+    Algorithm::Sha512,
+    Algorithm::Sha512_224,
+    Algorithm::Sha512_256,
+];
+
+/// Whether `digest` is what the lowercase hexadecimal `text` says.
+#[partial]
+fn is(digest: &[u8], text: &[u8]) -> bool {
+    let digits = b"0123456789abcdef";
+    if text.len() != 2 * digest.len() {
+        return false;
+    }
+    for i in 0..digest.len() {
+        if digits[(digest[i] / 16) as usize] != text[2 * i] || digits[(digest[i] % 16) as usize] != text[2 * i + 1] {
+            return false;
+        }
+    }
+    true
+}
+
+/// `count` bytes, no two blocks of them alike.
+#[partial]
+fn message(count: usize) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for i in 0..count {
+        bytes.push((i % 251) as u8);
+    }
+    bytes
+}
+
+/// The digest of `data`, given in three pieces that end at `first`, at `second` and at the end.
+#[partial]
+fn in_pieces(algorithm: Algorithm, data: &[u8], first: usize, second: usize) -> Vec<u8>
+    requires { first ≤ second × second ≤ length data.now }
+{
+    let (a, b, c) = (&data[..first], &data[first..second], &data[second..]);
+    match algorithm {
+        Algorithm::Sha224 => {
+            let mut hasher = Sha224::new();
+            hasher.update(a);
+            hasher.update(b);
+            hasher.update(c);
+            hasher.finish().to_vec()
+        }
+        Algorithm::Sha256 => {
+            let mut hasher = Sha256::new();
+            hasher.update(a);
+            hasher.update(b);
+            hasher.update(c);
+            hasher.finish().to_vec()
+        }
+        Algorithm::Sha384 => {
+            let mut hasher = Sha384::new();
+            hasher.update(a);
+            hasher.update(b);
+            hasher.update(c);
+            hasher.finish().to_vec()
+        }
+        Algorithm::Sha512 => {
+            let mut hasher = Sha512::new();
+            hasher.update(a);
+            hasher.update(b);
+            hasher.update(c);
+            hasher.finish().to_vec()
+        }
+        Algorithm::Sha512_224 => {
+            let mut hasher = Sha512_224::new();
+            hasher.update(a);
+            hasher.update(b);
+            hasher.update(c);
+            hasher.finish().to_vec()
+        }
+        Algorithm::Sha512_256 => {
+            let mut hasher = Sha512_256::new();
+            hasher.update(a);
+            hasher.update(b);
+            hasher.update(c);
+            hasher.finish().to_vec()
+        }
+    }
+}
+
+/// The examples that NIST publishes for FIPS 180-4: one block and two.
+#[test]
+#[partial]
+fn sha224_gives_the_standards_examples() {
+    assert!(is(&sha224(b"abc"), b"23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7"));
+    assert!(is(&sha224(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"), b"75388b16512776cc5dba5da1fd890150b0c6455cb4f58b1952522525"));
+}
+
+#[test]
+#[partial]
+fn sha256_gives_the_standards_examples() {
+    assert!(is(&sha256(b"abc"), b"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
+    assert!(is(&sha256(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"), b"248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"));
+}
+
+#[test]
+#[partial]
+fn sha384_gives_the_standards_examples() {
+    assert!(is(&sha384(b"abc"), b"cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7"));
+    assert!(is(&sha384(b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu"), b"09330c33f71147e83d192fc782cd1b4753111b173b3b05d22fa08086e3b0f712fcc7c71a557e2db966c3e9fa91746039"));
+}
+
+#[test]
+#[partial]
+fn sha512_gives_the_standards_examples() {
+    assert!(is(&sha512(b"abc"), b"ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f"));
+    assert!(is(&sha512(b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu"), b"8e959b75dae313da8cf4f72814fc143f8f7779c6eb9f7fa17299aeadb6889018501d289e4900f7e4331b99dec4b5433ac7d329eeb6dd26545e96e55b874be909"));
+}
+
+#[test]
+#[partial]
+fn sha512_224_gives_the_standards_examples() {
+    assert!(is(&sha512_224(b"abc"), b"4634270f707b6a54daae7530460842e20e37ed265ceee9a43e8924aa"));
+    assert!(is(&sha512_224(b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu"), b"23fec5bb94d60b23308192640b0c453335d664734fe40e7268674af9"));
+}
+
+#[test]
+#[partial]
+fn sha512_256_gives_the_standards_examples() {
+    assert!(is(&sha512_256(b"abc"), b"53048e2681941ef99b2e29b76b4c7dabe4c2d0c634fc6d46e0e2f13107e7af23"));
+    assert!(is(&sha512_256(b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu"), b"3928e184fb8690f840da3988121d31be65cb9d3ef83ee6146feac861e19b563a"));
+}
+
+#[test]
+#[partial]
+fn hashes_no_bytes() {
+    assert!(is(&sha224(b""), b"d14a028c2a3a2bc9476102bb288234c415a2b01f828ea62ac5b3e42f"));
+    assert!(is(&sha256(b""), b"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"));
+    assert!(is(&sha384(b""), b"38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b"));
+    assert!(is(&sha512(b""), b"cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e"));
+    assert!(is(&sha512_224(b""), b"6ed0dd02806fa89e25de060c19d3ac86cabb87d6a0ddd05c333b84f4"));
+    assert!(is(&sha512_256(b""), b"c672b8d1ef56ed28ab87c3622c5114069bdd3ad7b8f9737498d0c01ecef0967a"));
+}
+
+/// The last length whose padding fits in its block, the first that needs another, and the edges of a block.
+#[test]
+#[partial]
+fn pads_at_the_edges_of_a_block_of_64() {
+    assert!(is(&sha224(&message(55)), b"8991dfba74284e04dc7581c7c3e4068ff6cb7a63733361429834bb56"));
+    assert!(is(&sha224(&message(56)), b"2b2cd637c16ad7290bb067ad7d8fd04e204fa43a84366afc7130f4ef"));
+    assert!(is(&sha224(&message(63)), b"049e8dd7eab3378ce9f823bfb569e5b270235d4b7f9623606971998f"));
+    assert!(is(&sha224(&message(64)), b"c37b88a3522dbf7ac30d1c68ea397ac11d4773571aed01ddab73531e"));
+    assert!(is(&sha224(&message(65)), b"114b5fd665736a96585c5d5837d35250aed73c725252cbf7f8b121f6"));
+    assert!(is(&sha256(&message(55)), b"463eb28e72f82e0a96c0a4cc53690c571281131f672aa229e0d45ae59b598b59"));
+    assert!(is(&sha256(&message(56)), b"da2ae4d6b36748f2a318f23e7ab1dfdf45acdc9d049bd80e59de82a60895f562"));
+    assert!(is(&sha256(&message(63)), b"29af2686fd53374a36b0846694cc342177e428d1647515f078784d69cdb9e488"));
+    assert!(is(&sha256(&message(64)), b"fdeab9acf3710362bd2658cdc9a29e8f9c757fcf9811603a8c447cd1d9151108"));
+    assert!(is(&sha256(&message(65)), b"4bfd2c8b6f1eec7a2afeb48b934ee4b2694182027e6d0fc075074f2fabb31781"));
+}
+
+/// The last length whose padding fits in its block, the first that needs another, and the edges of a block.
+#[test]
+#[partial]
+fn pads_at_the_edges_of_a_block_of_128() {
+    assert!(is(&sha384(&message(111)), b"f5f9fe110d809d34029de262a01b208356caec6e054c7f926b2591f6c9780579d4b59f5578c6f531a84f158a33660cef"));
+    assert!(is(&sha384(&message(112)), b"33ba080ec0ccb378e4e95fed3b26c23aa1a280476e007519ee47f60cd9c5c8a65d627259a9aa2fd33ca06d3c14ee5548"));
+    assert!(is(&sha384(&message(127)), b"d5fcfe2fcf6b3ef375ede37c8123d9b78065fecc1d55197e2f7721e6e9a93d0ba4d7fd15f9b96dea2744df24141ba2ef"));
+    assert!(is(&sha384(&message(128)), b"ca2385773319124534111a36d0581fc3f00815e907034b90cff9c3a861e126a741d5dfcff65a417b6d7296863ac0ec17"));
+    assert!(is(&sha384(&message(129)), b"ef49ae5b9ad51433d00323528d81ea8d2e4d2b507dbd9f1cb84f952b66249a788b1c89fcdb77a0db9f1feb901d47fc73"));
+    assert!(is(&sha512(&message(111)), b"a1a111449b198d9b1f538bad7f3fc1022b3a5b1a5e90a0bc860de8512746cbc31599e6c834de3a3235327af0b51ff57bf7acf1974a73014d9c3953812edc7c8d"));
+    assert!(is(&sha512(&message(112)), b"c5fbd731d19d2ae1180f001be72c2c1aaba1d7b094b3748880e24593b8e117a750e11c1bd867cc2f96dace8c8b74abd2d5c4f236be444e77d30d1916174070b9"));
+    assert!(is(&sha512(&message(127)), b"eab89674feaa34e27aebeeff3c0a4d70070bb872d5e9f186cf1dbbdee517b6e35724d629ff025a5b07185e911ada7e3c8acf830aa0e4f71777bd2d44f504f7f0"));
+    assert!(is(&sha512(&message(128)), b"1dffd5e3adb71d45d2245939665521ae001a317a03720a45732ba1900ca3b8351fc5c9b4ca513eba6f80bc7b1d1fdad4abd13491cb824d61b08d8c0e1561b3f7"));
+    assert!(is(&sha512(&message(129)), b"1d9da57fbbdab09afb3506ab2d223d06109d65c1c8ad197f50138f714bc4c3f2fe5787922639c680acad1c651f955990425954ce2cba0c5cc83f2667d878eb0f"));
+    assert!(is(&sha512_224(&message(111)), b"f8810ee322210d0f4cbd7a4e92e7d7e72b63d2777dcb531e13ddd690"));
+    assert!(is(&sha512_224(&message(112)), b"8099918892ebbd31215c9bb5e4e53c0b52927b000ced0720d2c65a22"));
+    assert!(is(&sha512_224(&message(127)), b"29d2c4166a36e07b2dcd3a7c988dcb14776dc187040f6a733162efb7"));
+    assert!(is(&sha512_224(&message(128)), b"49a64b72a88a3c93432b6e4c59a1b4908403f70e46e13bf7494fbe88"));
+    assert!(is(&sha512_224(&message(129)), b"aa05964c59a40bb5140f3f1b9ca03c3eee0a1044bbd3fe84e5936877"));
+    assert!(is(&sha512_256(&message(111)), b"bd209f60b0d04102a09175297fd255367e54b5a5605b928635c606306914363f"));
+    assert!(is(&sha512_256(&message(112)), b"2cafeb0882cc405167e9a255b8581a66dc683212474902dd453dbca20a94e61a"));
+    assert!(is(&sha512_256(&message(127)), b"c26bc7e9315e62ab0dc6aeb577724d07c09b0c6fdfc0a9f08d8548047c032248"));
+    assert!(is(&sha512_256(&message(128)), b"2ff11194b2aec1f943cb5f130ba647c151334068083194d7281a55d607ae255f"));
+    assert!(is(&sha512_256(&message(129)), b"c4a3bbf841ed2a289e5109fb392229c80db61c72fd92079b5a4f0441f095a111"));
+}
+
+/// Every cut into three at the edges of a block and of the padding, of messages that end at such an edge.
+#[test]
+#[partial]
+fn pieces_give_what_the_whole_gives() {
+    let edges: [usize; 24] = [
+        0, 1, 55, 56, 57, 63, 64, 65, 111, 112, 113, 119, 120, 121, 127, 128, 129, 191, 192, 193, 239, 240, 241, 256,
+    ];
+    for algorithm in ALL {
+        for &end in &edges {
+            let data = message(end);
+            let whole = algorithm.digest(&data);
+            for &first in &edges {
+                for &second in &edges {
+                    if first <= second && second <= data.len() {
+                        assert!(in_pieces(algorithm, &data, first, second) == whole);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+#[partial]
+fn a_byte_at_a_time_gives_what_the_whole_gives() {
+    let data = message(300);
+    let (mut narrow, mut wide) = (Sha256::new(), Sha512::new());
+    for i in 0..data.len() {
+        narrow.update(&data[i..i + 1]);
+        wide.update(&data[i..i + 1]);
+    }
+    assert!(narrow.finish() == sha256(&data));
+    assert!(wide.finish() == sha512(&data));
+}
+
+#[test]
+#[partial]
+fn a_clone_goes_on_by_itself() {
+    let mut hasher = Sha256::new();
+    hasher.update(b"a");
+    let mut other = hasher.clone();
+    hasher.update(b"bc");
+    other.update(b"cb");
+    assert!(hasher.finish() == sha256(b"abc"));
+    assert!(other.finish() == sha256(b"acb"));
+}
+
+#[test]
+#[partial]
+fn an_algorithm_is_its_function() {
+    let data = message(200);
+    assert!(Algorithm::Sha224.digest(&data).as_slice() == sha224(&data).as_slice());
+    assert!(Algorithm::Sha256.digest(&data).as_slice() == sha256(&data).as_slice());
+    assert!(Algorithm::Sha384.digest(&data).as_slice() == sha384(&data).as_slice());
+    assert!(Algorithm::Sha512.digest(&data).as_slice() == sha512(&data).as_slice());
+    assert!(Algorithm::Sha512_224.digest(&data).as_slice() == sha512_224(&data).as_slice());
+    assert!(Algorithm::Sha512_256.digest(&data).as_slice() == sha512_256(&data).as_slice());
+    for algorithm in ALL {
+        assert!(algorithm.digest(&data).len() == algorithm.output_len());
+    }
+}

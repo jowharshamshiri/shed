@@ -1,0 +1,127 @@
+// Copyright 2026 The shed contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! The computation of SHA-224 and SHA-256, on words of 32 bits and blocks of 64 bytes.
+
+/// FIPS 180-4, section 4.2.2: the first 32 bits of the fractional parts of the cube roots of the first 64 primes.
+const ROUNDS: [u32; 64] = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+];
+
+/// A hash of the bytes so far.
+#[derive(Clone, Drop)]
+pub(crate) struct Hasher {
+    /// The hash value after the whole blocks.
+    state: [u32; 8],
+    /// The first `count` are the bytes after the whole blocks.
+    held: [u8; 64],
+    count: usize,
+    /// How many bytes there were in all, modulo 2^64.
+    length: u64,
+    ghost fits: { count < 64 },
+}
+
+impl Hasher {
+    /// A hash of no bytes, which starts from the hash value `initial`.
+    pub(crate) fn new(initial: [u32; 8]) -> Hasher {
+        Hasher { state: initial, held: [0; 64], count: 0, length: 0 }
+    }
+
+    pub(crate) fn update(&mut self, data: &[u8]) {
+        self.length = self.length.wrapping_add(data.len() as u64);
+        let mut rest = data;
+        while rest.len() > 0 {
+            if self.count == 0 && rest.len() >= 64 {
+                compress(&mut self.state, rest);
+                rest = rest.split_at(64).1;
+            } else {
+                self.hold(rest[0]);
+                rest = rest.split_at(1).1;
+            }
+        }
+    }
+
+    /// Adds a byte to those after the whole blocks, and takes them in if they are a block now.
+    fn hold(&mut self, byte: u8) {
+        self.held[self.count] = byte;
+        if self.count == 63 {
+            compress(&mut self.state, &self.held);
+            self.count = 0;
+        } else {
+            self.count += 1;
+        }
+    }
+
+    /// Pads the message (section 5.1.1): a 1 bit, zeros, and its length in bits, in 8 bytes at the end of a block. Gives
+    /// the last hash value, its words big-endian.
+    pub(crate) fn finish(self) -> [u8; 32] {
+        let mut state = self.state;
+        let mut last = [0u8; 64];
+        for i in 0..self.count {
+            last[i] = self.held[i];
+        }
+        last[self.count] = 0x80;
+        if self.count >= 56 {
+            compress(&mut state, &last);
+            last = [0u8; 64];
+        }
+        // The length in bits, modulo 2^64: the count of bytes times 8.
+        let bits = self.length << 3;
+        for i in 0..8 {
+            last[56 + i] = ((bits >> (56 - 8 * i)) % 256) as u8;
+        }
+        compress(&mut state, &last);
+        let mut digest = [0u8; 32];
+        for i in 0..32 {
+            digest[i] = ((state[i / 4] >> (24 - 8 * (i % 4))) % 256) as u8;
+        }
+        digest
+    }
+}
+
+/// Mixes the first 64 bytes of `block` into `state` (section 6.2.2).
+fn compress(state: &mut [u32; 8], block: &[u8])
+    requires { 64 ≤ length block.now }
+{
+    let mut schedule = [0u32; 64];
+    for i in 0..16 {
+        schedule[i] = (block[4 * i] as u32) << 24
+            | (block[4 * i + 1] as u32) << 16
+            | (block[4 * i + 2] as u32) << 8
+            | block[4 * i + 3] as u32;
+    }
+    for i in 16..64 {
+        let (early, late) = (schedule[i - 15], schedule[i - 2]);
+        let s0 = early.rotate_right(7) ^ early.rotate_right(18) ^ (early >> 3);
+        let s1 = late.rotate_right(17) ^ late.rotate_right(19) ^ (late >> 10);
+        schedule[i] = schedule[i - 16].wrapping_add(s0).wrapping_add(schedule[i - 7]).wrapping_add(s1);
+    }
+    let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut h] = *state;
+    for i in 0..64 {
+        let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+        let choice = (e & f) ^ (!e & g);
+        let t1 = h.wrapping_add(s1).wrapping_add(choice).wrapping_add(ROUNDS[i]).wrapping_add(schedule[i]);
+        let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+        let majority = (a & b) ^ (a & c) ^ (b & c);
+        let t2 = s0.wrapping_add(majority);
+        h = g;
+        g = f;
+        f = e;
+        e = d.wrapping_add(t1);
+        d = c;
+        c = b;
+        b = a;
+        a = t1.wrapping_add(t2);
+    }
+    let mixed = [a, b, c, d, e, f, g, h];
+    for i in 0..8 {
+        state[i] = state[i].wrapping_add(mixed[i]);
+    }
+}

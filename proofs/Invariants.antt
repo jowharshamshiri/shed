@@ -1,0 +1,22 @@
+-- Copyright 2026 The shed contributors
+-- SPDX-License-Identifier: Apache-2.0
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.shed.crate.given use words32-impl-Hasher-update-given, words64-impl-Hasher-update-given
+from RattleGenerated.Prelude use length, ◌<◌
+
+-- Each step leaves the held bytes short of a block, and takes at least one byte from the rest.
+
+abbrev pub words32-impl-Hasher-update {𝓁} : words32-impl-Hasher-update-given {𝓁, _}
+words32-impl-Hasher-update = record {
+  loop-rest = λ now. now.self.old.count < 64;
+  loop-rest-measure = λ now. length now.rest;
+}
+
+abbrev pub words64-impl-Hasher-update {𝓁} : words64-impl-Hasher-update-given {𝓁, _}
+words64-impl-Hasher-update = record {
+  loop-rest = λ now. now.self.old.count < 128;
+  loop-rest-measure = λ now. length now.rest;
+}
