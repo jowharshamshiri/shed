@@ -4,6 +4,9 @@ The SHA-2 hash functions (FIPS 180-4) for Rattle programs: SHA-224, SHA-256, SHA
 SHA-512/256, of a whole input or of one that arrives in pieces.
 
 ```rattle
+use std::fs::File;
+use std::io::Read;
+
 /// Whether the file at `path` has the SHA-256 digest that its publisher gives.
 #[unconfined]
 fn is_intact(path: &str, expected: &[u8; 32]) -> std::io::Result<bool> {
