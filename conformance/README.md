@@ -1,7 +1,7 @@
 # Conformance
 
 `run.sh` runs shed on NIST's byte-oriented SHA-2 vectors and fails if one gives another digest. It needs an installed
-Rattle toolchain 0.3.58.
+Rattle toolchain 0.27.376.
 
 The files are the SHA-2 ones of
 [shabytetestvectors.zip](https://csrc.nist.gov/CSRC/media/Projects/Cryptographic-Algorithm-Validation-Program/documents/shs/shabytetestvectors.zip)

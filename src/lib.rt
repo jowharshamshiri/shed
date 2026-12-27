@@ -8,7 +8,7 @@
 //! Everything here is proved to end, not to panic and to stay in bounds, for every input. That a digest is the
 //! standard's is tested, not proved.
 
-#![targets("x86_64-linux")]
+#![targets("x86_64-linux", "aarch64-macos")]
 #![total]
 
 mod words32;

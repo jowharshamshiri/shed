@@ -3,9 +3,9 @@
 
 module(name = "can.shed")
 
-bazel_dep(name = "rattle", version = "0.3.58")
+bazel_dep(name = "rattle", version = "0.27.376")
 local_path_override(
     module_name = "rattle",
     path = ".rack/toolchain/rattle",
 )
-# rack-generated sha256:97d8297ef26cfb590079a46e0343b8f249f3cd8ea0c653b8cae0bf33d5f9a7c1
+# rack-generated sha256:b027a184a476e25bc286cee442c145d3a8adebffe41ef4773eb72a024bd8354f

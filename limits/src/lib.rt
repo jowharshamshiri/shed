@@ -4,7 +4,7 @@
 //! A crate that proves of itself that it does nothing but allocate (`specs/Allows.antt`), and calls all of shed. Its proof
 //! fails if shed does not say the same of its own functions.
 
-#![targets("x86_64-linux")]
+#![targets("x86_64-linux", "aarch64-macos")]
 #![total]
 
 use shed::{Algorithm, Sha224, Sha256, Sha384, Sha512, Sha512_224, Sha512_256};
